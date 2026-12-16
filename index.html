@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ليلة في مدرسة الفجر المنسية — REAL 3D (index.html)</title>
+  <style>
+    :root {
+      --bg-void: #020204;
+      --panel-dark: rgba(9, 8, 12, 0.88);
+      --border-hairline: rgba(255, 255, 255, 0.14);
+      --crimson: #c92a2a;
+      --bone: #edf0f2;
+      --ash: #9d96a1;
+      --amber: #f08c00;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-void);
+      color: var(--bone);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg-void);
+      overflow: hidden;
+    }
+
+    canvas#view3d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .camera-fx {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.014) 0px,
+          rgba(255, 255, 255, 0.014) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(circle at center, transparent 46%, rgba(0, 0, 0, 0.92) 100%);
+    }
+
+    .corner-bracket {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      pointer-events: none;
+      z-index: 5;
+      border-color: rgba(255, 255, 255, 0.25);
+      border-style: solid;
+    }
+    .cb-tl { top: 14px; left: 14px; border-width: 2px 0 0 2px; }
+    .cb-tr { top: 14px; right: 14px; border-width: 2px 2px 0 0; }
+    .cb-bl { bottom: 14px; left: 14px; border-width: 0 0 2px 2px; }
+    .cb-br { bottom: 14px; right: 14px; border-width: 0 2px 2px 0; }
+
+    .crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 16px;
+      height: 16px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 5;
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(201, 42, 42, 0.55);
+    }
+
+    .hud-bar {
+      position: absolute;
+      top: 22px;
+      left: 28px;
+      right: 28px;
+      z-index: 6;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .hud-chip {
+      background: var(--panel-dark);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-hairline);
+      border-bottom: 2px solid rgba(201, 42, 42, 0.78);
+      padding: 7px 13px;
+      border-radius: 4px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.88);
+    }
+
+    .ecg-bar {
+      width: 88px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .ecg-fill {
+      height: 100%;
+      transition: width 0.16s ease, background 0.16s ease;
+    }
+
+    .drawer {
+      position: absolute;
+      top: 76px;
+      z-index: 7;
+      background: rgba(9, 8, 12, 0.92);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 6px;
+      padding: 13px;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.96);
+      transition: transform 0.24s ease, opacity 0.24s ease;
+    }
+
+    .log-drawer {
+      right: 28px;
+      width: min(390px, 92vw);
+      border-top: 2px solid var(--crimson);
+    }
+
+    .log-drawer.collapsed {
+      transform: translateX(115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .rooms-drawer {
+      left: 28px;
+      width: min(360px, 92vw);
+      border-top: 2px solid var(--amber);
+    }
+
+    .rooms-drawer.collapsed {
+      transform: translateX(-115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drawer-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 9px;
+      color: #ffa8a8;
+    }
+
+    .log-scroll {
+      max-height: 185px;
+      overflow-y: auto;
+      background: rgba(2, 2, 4, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 4px;
+      padding: 9px;
+      font-size: 12.5px;
+      line-height: 1.72;
+    }
+
+    .badge-tag {
+      display: inline-block;
+      font-size: 10.5px;
+      padding: 1px 7px;
+      border-radius: 3px;
+      background: rgba(201, 42, 42, 0.26);
+      color: #ffc9c9;
+      border: 1px solid rgba(250, 82, 82, 0.35);
+      margin-bottom: 4px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .search-row input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--bone);
+      border-radius: 4px;
+      padding: 6px 9px;
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .rooms-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      max-height: 225px;
+      overflow-y: auto;
+    }
+
+    .action-strip {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: rgba(8, 7, 11, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 6px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.96);
+      max-width: 96vw;
+    }
+
+    button {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--bone);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 4px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+
+    button.btn-crimson {
+      background: linear-gradient(135deg, rgba(166, 30, 30, 0.94), rgba(82, 10, 14, 0.98));
+      border-color: rgba(250, 82, 82, 0.55);
+      box-shadow: 0 0 20px rgba(201, 42, 42, 0.35);
+    }
+
+    button.btn-active {
+      background: rgba(32, 201, 151, 0.24);
+      border-color: #20c997;
+      color: #63e6be;
+    }
+
+    .room-btn {
+      text-align: right;
+      font-size: 11.5px;
+      padding: 6px 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .room-btn.active {
+      background: rgba(201, 42, 42, 0.3);
+      border-color: #fa5252;
+      color: #ffe3e3;
+      font-weight: 600;
+    }
+
+    .title-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      background: radial-gradient(circle at 50% 38%, rgba(120, 12, 20, 0.28) 0%, rgba(2, 2, 5, 0.97) 75%);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      transition: opacity 0.45s ease;
+    }
+
+    .title-screen.hidden-screen {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      letter-spacing: 3px;
+      color: #ff8787;
+      margin-bottom: 10px;
+    }
+
+    .title-screen h1 {
+      margin: 0 0 12px 0;
+      font-size: clamp(32px, 5vw, 54px);
+      color: #f8f9fa;
+      text-shadow: 0 0 36px rgba(201, 42, 42, 0.78);
+    }
+
+    .title-screen p {
+      max-width: 680px;
+      line-height: 1.88;
+      color: #c7c2c9;
+      margin: 0 0 26px 0;
+      font-size: 14px;
+    }
+
+    .title-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .title-actions button {
+      padding: 11px 24px;
+      font-size: 14px;
+    }
+
+    .end-modal {
+      position: absolute;
+      inset: 0;
+      z-index: 14;
+      background: radial-gradient(circle at center, rgba(28, 5, 10, 0.94) 0%, rgba(2, 2, 4, 0.98) 100%);
+      backdrop-filter: blur(10px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+    }
+
+    .end-modal.show {
+      display: flex;
+    }
+
+    .end-modal h2 {
+      margin: 0 0 10px 0;
+      font-size: clamp(28px, 4vw, 42px);
+    }
+
+    .end-modal p {
+      max-width: 560px;
+      line-height: 1.85;
+      color: #d5d0d7;
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <canvas id="view3d" width="1280" height="720"></canvas>
+    <div class="camera-fx"></div>
+    <div class="corner-bracket cb-tl"></div>
+    <div class="corner-bracket cb-tr"></div>
+    <div class="corner-bracket cb-bl"></div>
+    <div class="corner-bracket cb-br"></div>
+    <div class="crosshair"></div>
+
+    <div id="titleScreen" class="title-screen">
+      <div class="title-kicker">REAL 3D WEBGL / THREE.JS ENGINE • 3,200 ENTRIES</div>
+      <h1>ليلة في مدرسة الفجر المنسية — REAL 3D</h1>
+      <p>
+        محرك <strong>Three.js</strong> ثلاثي الأبعاد حقيقي مع <strong>خامات جدران وأرضيات عالية الدقة</strong>، <strong>إضاءة كشاف ديناميكية (`SpotLight`)</strong> تتحرك مع اللاعب، <strong>مجسم لاعب ثلاثي الأبعاد</strong> بكشافه عند التبديل إلى المنظور الخارجي، و<strong>وحش ثلاثي الأبعاد ضخم وبطيء</strong> بأضلاع وقرون ومخالب متوهجة. اجمع <strong>4 مفاتيح</strong>.
+      </p>
+      <div class="title-actions">
+        <button class="btn-crimson" onclick="startGame()">▶ دخول المدرسة (REAL 3D)</button>
+        <button onclick="startGame(); toggleDrawer('logDrawer');">📜 فتح السجل (3,200)</button>
+      </div>
+    </div>
+
+    <div class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-chip">
+          <span>📍</span>
+          <strong id="hudRoom">الفصل الدراسي (أ-1)</strong>
+        </div>
+        <div class="hud-chip">
+          <span>🧠 الثبات</span>
+          <div class="ecg-bar">
+            <div id="sanityBar" class="ecg-fill" style="width: 100%; background: #20c997;"></div>
+          </div>
+          <span id="sanityText">100%</span>
+        </div>
+        <div class="hud-chip">
+          <span>🔦 البطارية</span>
+          <div class="ecg-bar">
+            <div id="batteryBar" class="ecg-fill" style="width: 100%; background: #fcc419;"></div>
+          </div>
+          <span id="batteryText">100%</span>
+        </div>
+        <div class="hud-chip">
+          <span>🏃 الركض</span>
+          <div class="ecg-bar">
+            <div id="staminaBar" class="ecg-fill" style="width: 100%; background: #4dabf7;"></div>
+          </div>
+          <span id="staminaText">100%</span>
+        </div>
+        <div class="hud-chip">
+          <span>🔑 <strong id="keysText">0 / 4</strong></span>
+        </div>
+      </div>
+
+      <div class="hud-group" style="pointer-events: auto;">
+        <button id="camModeBtn" onclick="toggleCameraMode()">🎥 منظور: أول</button>
+        <button onclick="toggleDrawer('logDrawer')">📜 السجل (3,200)</button>
+        <button onclick="toggleDrawer('roomsDrawer')">🏫 الغرف (<span id="visitedBadge">1/10</span>)</button>
+        <button id="audioBtn" onclick="toggleAudio()">🔊 الصوت</button>
+      </div>
+    </div>
+
+    <div id="logDrawer" class="drawer log-drawer collapsed">
+      <div class="drawer-title">
+        <span>📜 ملفات الرعب والأحداث</span>
+        <span id="textCountBadge" style="font-size: 11px; color: #63e6be;">3,200 نص</span>
+      </div>
+      <div id="narrativeBox" class="log-scroll">
+        <span class="badge-tag">بداية الليلة (REAL 3D)</span>
+        <div>
+          أنت داخل <strong>مدرسة الفجر المنسية</strong> بمحرك <strong>Three.js</strong> ثلاثي الأبعاد. اضغط <strong>C</strong> للتبديل بين المنظور الأول والمنظور الخارجي لرؤية مجسم اللاعب الكامل، واقترب من <strong>حلقات التخبؤ الخضراء</strong> واضغط <strong>H</strong> للاختباء.
+        </div>
+      </div>
+      <div class="search-row">
+        <input id="searchInput" type="text" placeholder="ابحث في 3,200 نص..." />
+        <button onclick="runSearch()">بحث</button>
+      </div>
+    </div>
+
+    <div id="roomsDrawer" class="drawer rooms-drawer collapsed">
+      <div class="drawer-title" style="color: #ffd43b;">
+        <span>🏫 غرف وأقسام المدرسة</span>
+        <span style="font-size: 11px;">10 غرف</span>
+      </div>
+      <div id="roomsGrid" class="rooms-grid"></div>
+    </div>
+
+    <div class="action-strip">
+      <button class="btn-crimson" onclick="exploreAction()">🔍 استكشاف (E)</button>
+      <button id="hideBtn" onclick="toggleHide()">🕶️ اختباء (H)</button>
+      <button onclick="toggleFlashlight()">🔦 المصباح (F)</button>
+      <button onclick="rechargeBattery()">🔋 شحن (R)</button>
+      <button onclick="resetGame()">↻ إعادة</button>
+      <span style="font-size: 11px; color: var(--ash); padding: 0 6px;">
+        <strong>W/S</strong> حركة • <strong>A/D أو أسهم</strong> التفاف • <strong>Shift</strong> ركض • <strong>C</strong> كاميرا
+      </span>
+    </div>
+
+    <div id="endOverlay" class="end-modal">
+      <h2 id="endTitle">انتهت الليلة</h2>
+      <p id="endDesc"></p>
+      <button class="btn-crimson" onclick="resetGame()">إعادة تشغيل الليلة</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const GAME_TITLE = "ليلة في مدرسة الفجر المنسية";
+    const TARGET_KEYS = 4;
+
+    const ROOMS = [
+      { name: "الفصل الدراسي (أ-1)", wallHex: 0x5c5246, trimHex: 0x8f7e68, floorHex: 0x241f1a, lightHex: 0xffe8c2, danger: 12 },
+      { name: "الفصل الدراسي (ب-2)", wallHex: 0x4b5868, trimHex: 0x77899e, floorHex: 0x1d2229, lightHex: 0xdbeafe, danger: 13 },
+      { name: "غرفة المدير", wallHex: 0x693f34, trimHex: 0x9e6351, floorHex: 0x2b1915, lightHex: 0xffd8a8, danger: 15 },
+      { name: "غرفة المعلمين", wallHex: 0x5e4935, trimHex: 0x8f7154, floorHex: 0x241c14, lightHex: 0xffe3ba, danger: 13 },
+      { name: "غرفة الوكيل", wallHex: 0x445161, trimHex: 0x6f8196, floorHex: 0x1b2026, lightHex: 0xd0ebff, danger: 14 },
+      { name: "مختبر الكيمياء", wallHex: 0x2c5e53, trimHex: 0x498f80, floorHex: 0x142622, lightHex: 0xc3fae8, danger: 16 },
+      { name: "مختبر الفيزياء", wallHex: 0x334f6b, trimHex: 0x547ba3, floorHex: 0x15202b, lightHex: 0xbac8ff, danger: 16 },
+      { name: "مختبر الأحياء", wallHex: 0x385c42, trimHex: 0x598c67, floorHex: 0x17241b, lightHex: 0xd3f9d8, danger: 15 },
+      { name: "المكتبة المركزية", wallHex: 0x63442e, trimHex: 0x966948, floorHex: 0x261a12, lightHex: 0xffec99, danger: 12 },
+      { name: "مختبر الحاسب الآلي", wallHex: 0x3f4a69, trimHex: 0x6474a1, floorHex: 0x191d2b, lightHex: 0xd0bfff, danger: 14 }
+    ];
+
+    const CHARACTERS = ["طارق", "سالم", "نايف", "عمر", "بدر", "زياد", "فهد", "ياسر", "ماجد", "راكان"];
+    const ENTITIES = [
+      "عملاق الممرات الممزق",
+      "الكيان ذو القرون العظمية",
+      "حارس المدرسة الضخم",
+      "طيف الجرس الملعون",
+      "المعلّم المتوحش العملاق",
+      "وحش الطابق المظلم"
+    ];
+    const OBJECTS = [
+      "خزانة ملفات المدير",
+      "طاولة المعلمين الطويلة",
+      "مكتب الوكيل المغلق",
+      "خزانة الكواشف الكيميائية",
+      "جهاز التجارب الفيزيائية",
+      "مجهر الأحياء المظلم",
+      "مقعد الفصل الخشبي",
+      "خزانة الحاسب المعطلة"
+    ];
+    const SOUNDS = [
+      "صوت خطوات ثقيلة تهز الأرضية ببطء مرعب",
+      "زئير مكتوم يتردد من عمق الغرفة",
+      "طرق عنيف متقطع كأنه يفتش عنك",
+      "صرير أبواب معدنية تتحرك وحدها في الظلام",
+      "أنفاس عملاقة بطيئة قريبة جداً من موضع اختبائك",
+      "صوت احتكاك مخالب على الجدار الخشبي"
+    ];
+    const CLUES = [
+      "ملاحظة بخط مرتجف: «لا تصدق الصوت الذي يقلد صوت زميلك، الباب الحقيقي لا يُفتح بالمفتاح الأول».",
+      "ورقة مطوية داخل كتاب: «الوحوش ضخمة لكنها بطيئة؛ الاختباء في المواضع المظلمة ينقذك إذا التزمت الصمت».",
+      "سطر مكتوب بالطباشير الأبيض: «المدرسة لا تُغلق أبوابها في الليل، بل تختبر من بقي بالداخل».",
+      "قصاصة من سجل قديم: «في الساعة الثالثة ليلاً تتبدل الأماكن، وتصبح الممرات أطول مما كانت عليه نهاراً»."
+    ];
+
+    function buildHorrorTexts(total = 3200) {
+      const list = [];
+      const obsT = [
+        "تفحصت {obj} في {room}؛ {sound}، وشعرت بقشعريرة باردة تسري في عمودك الفقري.",
+        "اقتربت بحذر من {obj} داخل {room}، فرأيت ظل {entity} العملاق يلوح خلف الجدار.",
+        "ألقيت ضوء المصباح على {obj} في {room}؛ {sound}، وبدا وكأن المكان يراقب تحركاتك."
+      ];
+      const noteT = [
+        "مذكرة #{num} عُثر عليها في {room} باسم «{char}»: «لم أكن أتخيل أن {entity} ما زال يمر هنا بعد منتصف الليل، واليوم سمعت {snd}».",
+        "تحذير مكتوب على ورقة ممزقة في {room}: «يا {char}، إذا وصلتك هذه الورقة فلا تقترب من {obj} عندما تسمع {snd}»."
+      ];
+      const thoughtT = [
+        "يخيل إليك في {room} أنك تسمع صوت {char} يناديك من خلف {obj}، وعندما تلتفت يعلو {snd}.",
+        "أفكار متلاحقة تزدحم في ذهنك داخل {room}: «هل ما أراه حقيقة أم أثر من {entity}؟» ثم يتكرر {snd}."
+      ];
+      const clueT = [
+        "دليل مهم في {room} قرب {obj}: {clue} (ملاحظة سجل #{num}).",
+        "أثناء بحثك خلف {obj} داخل {room} وجدت ورقة عليها: {clue} — تزامن ذلك مع {snd}."
+      ];
+
+      for (let idx = 1; idx <= total; idx++) {
+        const r = ROOMS[idx % ROOMS.length].name;
+        const ch = CHARACTERS[idx % CHARACTERS.length];
+        const ent = ENTITIES[(idx * 3) % ENTITIES.length];
+        const obj = OBJECTS[(idx * 5) % OBJECTS.length];
+        const snd = SOUNDS[(idx * 7) % SOUNDS.length];
+        const cl = CLUES[idx % CLUES.length];
+
+        let type = "استكشاف";
+        let content = "";
+        if (idx <= 900) {
+          type = "استكشاف";
+          content = obsT[idx % obsT.length]
+            .replace("{obj}", obj).replace("{room}", r).replace("{sound}", snd).replace("{entity}", ent);
+        } else if (idx <= 1700) {
+          type = "ملاحظة";
+          content = noteT[idx % noteT.length]
+            .replace("{num}", idx - 900).replace("{room}", r).replace("{char}", ch)
+            .replace("{entity}", ent).replace("{obj}", obj).replace("{snd}", snd);
+        } else if (idx <= 2500) {
+          type = "هواجس";
+          content = thoughtT[idx % thoughtT.length]
+            .replace("{room}", r).replace("{char}", ch).replace("{obj}", obj)
+            .replace("{entity}", ent).replace("{snd}", snd);
+        } else {
+          type = "دليل";
+          content = clueT[idx % clueT.length]
+            .replace("{room}", r).replace("{obj}", obj).replace("{clue}", cl)
+            .replace("{num}", idx - 2500).replace("{snd}", snd).replace("{entity}", ent);
+        }
+
+        list.push({ id: idx, type, room: r, entity: ent, content });
+      }
+      return list;
+    }
+
+    const HORROR_TEXTS = buildHorrorTexts(3200);
+    document.getElementById("textCountBadge").textContent = `${HORROR_TEXTS.length.toLocaleString()} نص`;
+
+    const MAP_SIZE = 16;
+    const BASE_MAP = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+      [1,0,2,0,0,0,1,0,2,0,0,2,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,2,0,0,0,0,2,0,0,0,2,0,1],
+      [1,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1],
+      [1,1,0,1,1,0,0,0,0,0,1,1,0,1,1,1],
+      [1,0,0,0,0,0,0,2,0,0,0,0,0,0,0,1],
+      [1,0,2,0,0,0,0,0,0,0,2,0,0,2,0,1],
+      [1,0,0,0,0,1,1,0,1,1,0,0,0,0,0,1],
+      [1,0,0,2,0,0,0,0,0,0,0,2,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,2,0,0,1,0,2,0,1,0,0,2,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    const HIDE_SPOTS = [
+      { x: 1.6, y: 13.6, label: "خلف مقعد خشبي" },
+      { x: 3.4, y: 1.6, label: "داخل زاوية مظلمة" },
+      { x: 8.6, y: 1.6, label: "خلف خزانة ملفات" },
+      { x: 14.3, y: 3.5, label: "تحت طاولة جانبية" },
+      { x: 1.6, y: 7.5, label: "خلف ستارة سميكة" },
+      { x: 14.3, y: 13.8, label: "في الظل الميت" }
+    ];
+
+    function startGame() {
+      ensureAudio();
+      document.getElementById("titleScreen").classList.add("hidden-screen");
+      playSting(120);
+    }
+
+    function toggleDrawer(id) {
+      document.getElementById(id).classList.toggle("collapsed");
+    }
+
+    let audioCtx = null;
+    let audioEnabled = true;
+    let lastHeartbeat = 0;
+
+    function ensureAudio() {
+      if (!audioEnabled) return null;
+      if (!audioCtx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtor) audioCtx = new AudioCtor();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      document.getElementById("audioBtn").textContent = audioEnabled ? "🔊 الصوت" : "🔇 مكتوم";
+      if (audioEnabled) ensureAudio();
+    }
+
+    function playHeartbeat(intensity = 0.65) {
+      const ctxA = ensureAudio();
+      if (!ctxA) return;
+      const now = ctxA.currentTime;
+      if (now - lastHeartbeat < 0.72) return;
+      lastHeartbeat = now;
+
+      const osc = ctxA.createOscillator();
+      const gain = ctxA.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(50, now);
+      osc.frequency.exponentialRampToValueAtTime(22, now + 0.22);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.2 * intensity, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      osc.connect(gain);
+      gain.connect(ctxA.destination);
+      osc.start(now);
+      osc.stop(now + 0.29);
+    }
+
+    function playSting(freq = 95) {
+      const ctxA = ensureAudio();
+      if (!ctxA) return;
+      const now = ctxA.currentTime;
+      const osc = ctxA.createOscillator();
+      const gain = ctxA.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(32, now + 0.5);
+
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.54);
+
+      osc.connect(gain);
+      gain.connect(ctxA.destination);
+      osc.start(now);
+      osc.stop(now + 0.55);
+    }
+
+    const canvas = document.getElementById("view3d");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x030306);
+    scene.fog = new THREE.FogExp2(0x050408, 0.095);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 45);
+
+    const ambientLight = new THREE.AmbientLight(0x282634, 0.95);
+    scene.add(ambientLight);
+
+    const spotLight = new THREE.SpotLight(0xfff1d0, 7.5, 16, Math.PI / 4.2, 0.45, 1.3);
+    spotLight.castShadow = true;
+    spotLight.shadow.mapSize.set(1024, 1024);
+    scene.add(spotLight);
+    scene.add(spotLight.target);
+
+    const monsterGlowLight = new THREE.PointLight(0xff2a2a, 3.2, 7.5, 1.8);
+    scene.add(monsterGlowLight);
+
+    function createWallTexture(baseHex, trimHex) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext("2d");
+
+      const baseCol = "#" + baseHex.toString(16).padStart(6, "0");
+      const trimCol = "#" + trimHex.toString(16).padStart(6, "0");
+
+      g.fillStyle = baseCol;
+      g.fillRect(0, 0, 256, 256);
+
+      g.strokeStyle = "rgba(0,0,0,0.35)";
+      g.lineWidth = 2;
+      const rows = 8;
+      const rowH = 256 / rows;
+      for (let r = 0; r < rows; r++) {
+        const y = r * rowH;
+        g.beginPath();
+        g.moveTo(0, y);
+        g.lineTo(256, y);
+        g.stroke();
+
+        const cols = 4;
+        const colW = 256 / cols;
+        const offset = (r % 2) * (colW * 0.5);
+        for (let col = -1; col <= cols; col++) {
+          const x = col * colW + offset;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(x, y + rowH);
+          g.stroke();
+        }
+      }
+
+      for (let k = 0; k < 1400; k++) {
+        const nx = (Math.sin(k * 91.7) * 0.5 + 0.5) * 256;
+        const ny = (Math.cos(k * 47.3) * 0.5 + 0.5) * 256;
+        g.fillStyle = k % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.06)";
+        g.fillRect(nx, ny, 2, 2);
+      }
+
+      g.fillStyle = trimCol;
+      g.fillRect(0, 192, 256, 12);
+      g.fillRect(0, 0, 256, 10);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createFloorTexture(floorHex) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "#" + floorHex.toString(16).padStart(6, "0");
+      g.fillRect(0, 0, 256, 256);
+
+      g.strokeStyle = "rgba(255,255,255,0.05)";
+      g.lineWidth = 2;
+      for (let i = 0; i <= 4; i++) {
+        const p = (256 / 4) * i;
+        g.beginPath();
+        g.moveTo(p, 0);
+        g.lineTo(p, 256);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(0, p);
+        g.lineTo(256, p);
+        g.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(MAP_SIZE, MAP_SIZE);
+      return tex;
+    }
+
+    const levelGroup = new THREE.Group();
+    scene.add(levelGroup);
+
+    const floorMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE),
+      new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.12 })
+    );
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.set(MAP_SIZE / 2, 0, MAP_SIZE / 2);
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const ceilMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE),
+      new THREE.MeshStandardMaterial({ color: 0x090a0f, roughness: 0.92 })
+    );
+    ceilMesh.rotation.x = Math.PI / 2;
+    ceilMesh.position.set(MAP_SIZE / 2, 3.2, MAP_SIZE / 2);
+    scene.add(ceilMesh);
+
+    function rebuildRoomGeometry(room) {
+      while (levelGroup.children.length > 0) {
+        levelGroup.remove(levelGroup.children[0]);
+      }
+
+      const wallTex = createWallTexture(room.wallHex, room.trimHex);
+      const propTex = createWallTexture(room.trimHex, room.wallHex);
+      floorMesh.material.map = createFloorTexture(room.floorHex);
+      floorMesh.material.needsUpdate = true;
+
+      spotLight.color.setHex(room.lightHex);
+
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: wallTex,
+        roughness: 0.72,
+        metalness: 0.08
+      });
+      const propMat = new THREE.MeshStandardMaterial({
+        map: propTex,
+        roughness: 0.65,
+        metalness: 0.15
+      });
+
+      const wallGeo = new THREE.BoxGeometry(1, 3.2, 1);
+      const propGeo = new THREE.BoxGeometry(0.86, 1.55, 0.86);
+
+      for (let gy = 0; gy < MAP_SIZE; gy++) {
+        for (let gx = 0; gx < MAP_SIZE; gx++) {
+          const cell = BASE_MAP[gy][gx];
+          if (cell === 1) {
+            const m = new THREE.Mesh(wallGeo, wallMat);
+            m.position.set(gx + 0.5, 1.6, gy + 0.5);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            levelGroup.add(m);
+          } else if (cell === 2) {
+            const m = new THREE.Mesh(propGeo, propMat);
+            m.position.set(gx + 0.5, 0.775, gy + 0.5);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            levelGroup.add(m);
+          }
+        }
+      }
+
+      for (const hs of HIDE_SPOTS) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.24, 0.36, 24),
+          new THREE.MeshBasicMaterial({ color: 0x63e6be, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(hs.x, 0.02, hs.y);
+        levelGroup.add(ring);
+      }
+    }
+
+    const playerGroup = new THREE.Group();
+    const pTorso = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.75, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+    );
+    pTorso.position.y = 1.05;
+    pTorso.castShadow = true;
+    playerGroup.add(pTorso);
+
+    const pHead = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.32, 0.32),
+      new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.6 })
+    );
+    pHead.position.y = 1.62;
+    pHead.castShadow = true;
+    playerGroup.add(pHead);
+
+    const pFlashlight = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, 0.34, 12),
+      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.3 })
+    );
+    pFlashlight.rotation.x = Math.PI / 2;
+    pFlashlight.position.set(0.32, 1.15, 0.26);
+    playerGroup.add(pFlashlight);
+    scene.add(playerGroup);
+
+    const monsterGroup = new THREE.Group();
+    const mBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.56, 2.35, 16),
+      new THREE.MeshStandardMaterial({ color: 0x140408, roughness: 0.85, metalness: 0.1 })
+    );
+    mBody.position.y = 1.25;
+    mBody.castShadow = true;
+    monsterGroup.add(mBody);
+
+    const mHead = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.52, 0.56),
+      new THREE.MeshStandardMaterial({ color: 0x1f060b, roughness: 0.75 })
+    );
+    mHead.position.y = 2.62;
+    mHead.castShadow = true;
+    monsterGroup.add(mHead);
+
+    const hornGeo = new THREE.ConeGeometry(0.08, 0.68, 8);
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0xedf0f2, roughness: 0.4 });
+    const hornL = new THREE.Mesh(hornGeo, hornMat);
+    hornL.position.set(-0.28, 3.05, 0);
+    hornL.rotation.z = 0.42;
+    const hornR = new THREE.Mesh(hornGeo, hornMat);
+    hornR.position.set(0.28, 3.05, 0);
+    hornR.rotation.z = -0.42;
+    monsterGroup.add(hornL, hornR);
+
+    const eyeGeo = new THREE.SphereGeometry(0.065, 10, 10);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1e1e });
+    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+    eyeL.position.set(-0.14, 2.68, 0.28);
+    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+    eyeR.position.set(0.14, 2.68, 0.28);
+    monsterGroup.add(eyeL, eyeR);
+
+    const armGeo = new THREE.CylinderGeometry(0.1, 0.14, 1.45, 10);
+    const armMat = new THREE.MeshStandardMaterial({ color: 0x26070e, roughness: 0.8 });
+    const armL = new THREE.Mesh(armGeo, armMat);
+    armL.position.set(-0.56, 1.55, 0.15);
+    armL.rotation.x = 0.25;
+    const armR = new THREE.Mesh(armGeo, armMat);
+    armR.position.set(0.56, 1.55, 0.15);
+    armR.rotation.x = -0.25;
+    monsterGroup.add(armL, armR);
+
+    scene.add(monsterGroup);
+
+    const keyMesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.24, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffd43b, emissive: 0xf08c00, emissiveIntensity: 0.9 })
+    );
+    keyMesh.position.y = 0.85;
+    scene.add(keyMesh);
+
+    let state = {
+      roomIdx: 0,
+      visited: new Set([0]),
+      sanity: 100,
+      battery: 100,
+      stamina: 100,
+      keys: 0,
+      flashlightOn: true,
+      thirdPerson: false,
+      isHidden: false,
+      activeHideSpot: null,
+      px: 2.5,
+      py: 13.5,
+      angle: -Math.PI / 2,
+      bobPhase: 0,
+      monster: {
+        x: 12.5,
+        y: 2.5,
+        name: "عملاق الممرات الممزق",
+        attackCooldown: 0
+      },
+      keyItem: {
+        x: 13.5,
+        y: 13.5,
+        collected: false
+      },
+      keysPressed: {},
+      shake: 0,
+      time: 0,
+      gameOver: false
+    };
+
+    function toggleCameraMode() {
+      state.thirdPerson = !state.thirdPerson;
+      document.getElementById("camModeBtn").textContent = state.thirdPerson ? "🎥 منظور: خارجي" : "🎥 منظور: أول";
+    }
+
+    function isBlocked(x, y) {
+      const gx = Math.floor(x);
+      const gy = Math.floor(y);
+      if (gx < 0 || gy < 0 || gx >= MAP_SIZE || gy >= MAP_SIZE) return true;
+      return BASE_MAP[gy][gx] !== 0;
+    }
+
+    function findNearbyHideSpot() {
+      for (const hs of HIDE_SPOTS) {
+        if (Math.hypot(state.px - hs.x, state.py - hs.y) < 1.35) {
+          return hs;
+        }
+      }
+      return null;
+    }
+
+    function setupRoomEntities(roomIndex) {
+      state.px = 2.5;
+      state.py = 13.5;
+      state.angle = -Math.PI / 2;
+
+      const keyCoords = [
+        [13.5, 13.5], [13.5, 1.5], [1.5, 1.5], [7.5, 7.5],
+        [12.5, 10.5], [3.5, 6.5], [10.5, 4.5], [5.5, 12.5],
+        [14.0, 7.5], [1.5, 10.5]
+      ];
+      const kc = keyCoords[roomIndex % keyCoords.length];
+      state.keyItem = { x: kc[0], y: kc[1], collected: false };
+      keyMesh.visible = true;
+      keyMesh.position.set(kc[0], 0.85, kc[1]);
+
+      state.monster = {
+        x: roomIndex % 2 === 0 ? 12.5 : 2.5,
+        y: roomIndex % 2 === 0 ? 2.5 : 3.5,
+        name: ENTITIES[roomIndex % ENTITIES.length],
+        attackCooldown: 0
+      };
+      state.isHidden = false;
+      state.activeHideSpot = null;
+      updateHideButton();
+      rebuildRoomGeometry(ROOMS[roomIndex]);
+    }
+
+    function renderRoomsGrid() {
+      const grid = document.getElementById("roomsGrid");
+      grid.innerHTML = "";
+      ROOMS.forEach((r, i) => {
+        const btn = document.createElement("button");
+        btn.className = "room-btn" + (i === state.roomIdx ? " active" : "");
+        btn.textContent = `${i + 1}. ${r.name}`;
+        btn.onclick = () => selectRoom(i);
+        grid.appendChild(btn);
+      });
+      document.getElementById("visitedBadge").textContent = `${state.visited.size}/${ROOMS.length}`;
+    }
+
+    function selectRoom(index) {
+      if (state.gameOver) return;
+      ensureAudio();
+      state.roomIdx = index;
+      state.visited.add(index);
+      state.sanity = Math.max(0, state.sanity - 3);
+      state.shake = 0.25;
+      setupRoomEntities(index);
+      renderRoomsGrid();
+      updateHUD();
+      playSting(95);
+      const room = ROOMS[index];
+      pushNarrative("انتقال إلى غرفة", `<strong>${room.name}</strong> — رُصد وجود «${state.monster.name}» العملاق في الداخل.`);
+    }
+
+    function pushNarrative(tagText, htmlText) {
+      const box = document.getElementById("narrativeBox");
+      const entry = document.createElement("div");
+      entry.style.marginBottom = "10px";
+      entry.style.paddingBottom = "8px";
+      entry.style.borderBottom = "1px solid rgba(255,255,255,0.06)";
+      entry.innerHTML = `<span class="badge-tag">${tagText}</span><div>${htmlText}</div>`;
+      box.prepend(entry);
+    }
+
+    function toggleHide() {
+      if (state.gameOver) return;
+      if (state.isHidden) {
+        state.isHidden = false;
+        state.activeHideSpot = null;
+        updateHideButton();
+        pushNarrative("خروج من المخبأ", "خرجت من مخبئك وبدأت تتحرك مجدداً.");
+        return;
+      }
+      const spot = findNearbyHideSpot();
+      if (!spot) {
+        pushNarrative("تنبيه التخبؤ", "اقترب من <strong>موضع تخبؤ (حلقة خضراء على الأرض)</strong> داخل الغرف أو الزوايا للاختباء.");
+        return;
+      }
+      state.isHidden = true;
+      state.activeHideSpot = spot;
+      updateHideButton();
+      pushNarrative("مخبأ آمن", `🕶️ اختبأت <strong>${spot.label}</strong> في الظل. الوحش يمر ببطء دون أن يلحظك بسهولة.`);
+    }
+
+    function updateHideButton() {
+      const btn = document.getElementById("hideBtn");
+      btn.classList.toggle("btn-active", state.isHidden);
+      btn.textContent = state.isHidden ? "👁️ مغادرة المخبأ (H)" : "🕶️ اختباء (H)";
+    }
+
+    function exploreAction() {
+      if (state.gameOver) return;
+      ensureAudio();
+      const room = ROOMS[state.roomIdx];
+      const pool = HORROR_TEXTS.filter(t => t.room === room.name);
+      const chosen = pool[Math.floor(Math.random() * pool.length)] || HORROR_TEXTS[0];
+
+      pushNarrative(`${chosen.type} #${chosen.id} • ${chosen.entity}`, chosen.content);
+
+      const roll = Math.random();
+      if (roll < 0.25 && state.keys < TARGET_KEYS) {
+        state.keys += 1;
+        state.shake = 0.2;
+        playSting(210);
+        pushNarrative("مفتاح جديد!", `★ عثرت على مفتاح داخل <strong>${room.name}</strong>! (${state.keys} / ${TARGET_KEYS})`);
+      } else if (roll < 0.72) {
+        const loss = Math.max(4, room.danger - 4 + Math.floor(Math.random() * 7));
+        state.sanity = Math.max(0, state.sanity - loss);
+        state.shake = 0.35;
+        playSting(88);
+        pushNarrative("خطر نفسي", `⚠ انخفض ثباتك الذهني بمقدار <strong>${loss}%</strong> في ${room.name}.`);
+      } else {
+        const gain = 3 + Math.floor(Math.random() * 5);
+        state.sanity = Math.min(100, state.sanity + gain);
+        pushNarrative("هدوء مؤقت", `✦ استعدت <strong>+${gain}%</strong> من ثباتك الذهني.`);
+      }
+
+      updateHUD();
+      checkEndConditions();
+    }
+
+    function toggleFlashlight() {
+      ensureAudio();
+      state.flashlightOn = !state.flashlightOn;
+      pushNarrative("المصباح", state.flashlightOn ? "تم تشغيل المصباح." : "تم إطفاء المصباح.");
+    }
+
+    function rechargeBattery() {
+      if (state.gameOver) return;
+      state.battery = Math.min(100, state.battery + 35);
+      state.sanity = Math.max(0, state.sanity - 4);
+      updateHUD();
+      pushNarrative("البطارية", "🔋 أعدت شحن البطارية (+35%) مع توتر بسيط (-4% ثبات ذهني).");
+      checkEndConditions();
+    }
+
+    function runSearch() {
+      const kw = document.getElementById("searchInput").value.trim();
+      if (!kw) return;
+      const matches = HORROR_TEXTS.filter(
+        t => t.content.includes(kw) || t.room.includes(kw) || t.entity.includes(kw)
+      );
+      if (matches.length === 0) {
+        pushNarrative("بحث", `لا توجد نصوص مطابقة للكلمة «<strong>${kw}</strong>».`);
+        return;
+      }
+      const sample = matches[Math.floor(Math.random() * matches.length)];
+      pushNarrative(
+        `نتيجة بحث (${matches.length}) • #${sample.id}`,
+        `<strong>[${sample.room}]</strong> ${sample.content}`
+      );
+    }
+
+    function updateHUD() {
+      document.getElementById("hudRoom").textContent = ROOMS[state.roomIdx].name;
+
+      document.getElementById("sanityText").textContent = `${state.sanity}%`;
+      const sBar = document.getElementById("sanityBar");
+      sBar.style.width = `${state.sanity}%`;
+      sBar.style.background = state.sanity > 55 ? "#20c997" : state.sanity > 25 ? "#fcc419" : "#fa5252";
+
+      document.getElementById("batteryText").textContent = `${Math.round(state.battery)}%`;
+      const bBar = document.getElementById("batteryBar");
+      bBar.style.width = `${state.battery}%`;
+      bBar.style.background = state.battery > 30 ? "#fcc419" : "#ff6b6b";
+
+      document.getElementById("staminaText").textContent = `${Math.round(state.stamina)}%`;
+      const stBar = document.getElementById("staminaBar");
+      stBar.style.width = `${state.stamina}%`;
+      stBar.style.background = state.stamina > 25 ? "#4dabf7" : "#ff922b";
+
+      document.getElementById("keysText").textContent = `${state.keys} / ${TARGET_KEYS}`;
+    }
+
+    function checkEndConditions() {
+      const overlay = document.getElementById("endOverlay");
+      const title = document.getElementById("endTitle");
+      const desc = document.getElementById("endDesc");
+
+      if (state.keys >= TARGET_KEYS) {
+        state.gameOver = true;
+        title.textContent = "🎉 نجوت من المدرسة!";
+        title.style.color = "#63e6be";
+        desc.textContent = `جمعت المفاتيح الأربعة وخرجت من «${GAME_TITLE}» بنجاح. زرت ${state.visited.size} من أصل ${ROOMS.length} غرف.`;
+        overlay.classList.add("show");
+      } else if (state.sanity <= 0) {
+        state.gameOver = true;
+        title.textContent = "💀 سحقتك الظلمة";
+        title.style.color = "#ff6b6b";
+        desc.textContent = `لم تصمد أمام «${state.monster.name}» داخل «${ROOMS[state.roomIdx].name}». استعن بمواضع التخبؤ في الغرف وأعد المحاولة.`;
+        overlay.classList.add("show");
+      }
+    }
+
+    function resetGame() {
+      document.getElementById("endOverlay").classList.remove("show");
+      state.roomIdx = 0;
+      state.visited = new Set([0]);
+      state.sanity = 100;
+      state.battery = 100;
+      state.stamina = 100;
+      state.keys = 0;
+      state.flashlightOn = true;
+      state.thirdPerson = false;
+      document.getElementById("camModeBtn").textContent = "🎥 منظور: أول";
+      state.isHidden = false;
+      state.activeHideSpot = null;
+      state.shake = 0;
+      state.gameOver = false;
+      setupRoomEntities(0);
+      renderRoomsGrid();
+      updateHUD();
+      pushNarrative("بداية جديدة", "بدأت الليلة من جديد في <strong>الفصل الدراسي (أ-1)</strong>.");
+    }
+
+    function update3D() {
+      if (state.gameOver) return;
+      state.time += 0.03;
+
+      const rotSpeed = 0.045;
+      if (state.keysPressed["ArrowLeft"] || state.keysPressed["KeyA"]) state.angle -= rotSpeed;
+      if (state.keysPressed["ArrowRight"] || state.keysPressed["KeyD"]) state.angle += rotSpeed;
+
+      let moveDir = 0;
+      if (state.keysPressed["ArrowUp"] || state.keysPressed["KeyW"]) moveDir += 1;
+      if (state.keysPressed["ArrowDown"] || state.keysPressed["KeyS"]) moveDir -= 1;
+
+      const wantsSprint = (state.keysPressed["ShiftLeft"] || state.keysPressed["ShiftRight"]) && state.stamina > 2;
+      const moving = moveDir !== 0 && !state.isHidden;
+
+      if (moving) {
+        const speed = wantsSprint ? 0.088 : 0.054;
+        const nx = state.px + Math.cos(state.angle) * moveDir * speed;
+        const ny = state.py + Math.sin(state.angle) * moveDir * speed;
+        const margin = 0.28;
+
+        if (!isBlocked(nx + Math.sign(nx - state.px) * margin, state.py)) state.px = nx;
+        if (!isBlocked(state.px, ny + Math.sign(ny - state.py) * margin)) state.py = ny;
+
+        state.bobPhase += wantsSprint ? 0.35 : 0.22;
+        if (wantsSprint) {
+          state.stamina = Math.max(0, state.stamina - 0.52);
+        } else {
+          state.stamina = Math.min(100, state.stamina + 0.18);
+        }
+        if (state.flashlightOn && state.battery > 0) {
+          state.battery = Math.max(0, state.battery - 0.02);
+          if (state.battery === 0) state.flashlightOn = false;
+        }
+        updateHUD();
+      } else {
+        state.stamina = Math.min(100, state.stamina + 0.35);
+        updateHUD();
+      }
+
+      if (!state.keyItem.collected && state.keys < TARGET_KEYS) {
+        keyMesh.rotation.y += 0.05;
+        keyMesh.position.y = 0.85 + Math.sin(state.time * 4) * 0.12;
+        const dKey = Math.hypot(state.px - state.keyItem.x, state.py - state.keyItem.y);
+        if (dKey < 0.78) {
+          state.keyItem.collected = true;
+          keyMesh.visible = false;
+          state.keys += 1;
+          state.shake = 0.2;
+          playSting(220);
+          pushNarrative("مفتاح جديد!", `🔑 التقطت مفتاحاً داخل <strong>${ROOMS[state.roomIdx].name}</strong>! (${state.keys} / ${TARGET_KEYS})`);
+          updateHUD();
+          checkEndConditions();
+        }
+      }
+
+      const m = state.monster;
+      if (m.attackCooldown > 0) m.attackCooldown -= 1;
+      const dxM = state.px - m.x;
+      const dyM = state.py - m.y;
+      const distM = Math.hypot(dxM, dyM);
+
+      if (distM < 6.5 && !state.isHidden) {
+        playHeartbeat(Math.min(1, (6.5 - distM) / 4.5));
+      }
+
+      if (!state.isHidden && distM < 9.5) {
+        const mSpeed = 0.017;
+        const mx = m.x + (dxM / Math.max(0.01, distM)) * mSpeed;
+        const my = m.y + (dyM / Math.max(0.01, distM)) * mSpeed;
+        if (!isBlocked(mx, m.y)) m.x = mx;
+        if (!isBlocked(m.x, my)) m.y = my;
+      }
+
+      monsterGroup.position.set(m.x, Math.sin(state.time * 2.5) * 0.06, m.y);
+      monsterGroup.lookAt(state.px, 0, state.py);
+      monsterGlowLight.position.set(m.x, 2.3, m.y);
+      armL.rotation.x = 0.25 + Math.sin(state.time * 3) * 0.22;
+      armR.rotation.x = -0.25 - Math.sin(state.time * 3) * 0.22;
+
+      if (!state.isHidden && distM < 0.95 && m.attackCooldown === 0) {
+        m.attackCooldown = 75;
+        state.sanity = Math.max(0, state.sanity - 22);
+        state.shake = 0.45;
+        playSting(72);
+        pushNarrative("ضربة وحش عملاق!", `🩸 ضربك «<strong>${m.name}</strong>» بقوة ساحقة (-22% ثبات ذهني)!`);
+        updateHUD();
+        checkEndConditions();
+      }
+
+      const bobY = Math.sin(state.bobPhase) * 0.06;
+      playerGroup.position.set(state.px, bobY, state.py);
+      playerGroup.rotation.y = -state.angle + Math.PI / 2;
+      playerGroup.visible = state.thirdPerson;
+
+      const shakeX = state.shake > 0.01 ? (Math.random() - 0.5) * state.shake : 0;
+      const shakeY = state.shake > 0.01 ? (Math.random() - 0.5) * state.shake : 0;
+      state.shake *= 0.85;
+
+      const lookX = Math.cos(state.angle);
+      const lookZ = Math.sin(state.angle);
+
+      if (state.thirdPerson) {
+        const backDist = 2.4;
+        camera.position.set(
+          state.px - lookX * backDist + shakeX,
+          2.25 + bobY + shakeY,
+          state.py - lookZ * backDist
+        );
+        camera.lookAt(state.px + lookX * 3.5, 1.45, state.py + lookZ * 3.5);
+      } else {
+        camera.position.set(state.px + shakeX, 1.62 + bobY + shakeY, state.py);
+        camera.lookAt(state.px + lookX * 5, 1.56, state.py + lookZ * 5);
+      }
+
+      spotLight.intensity = (state.flashlightOn && state.battery > 0) ? 7.5 : 0.0;
+      spotLight.position.set(state.px, 1.55 + bobY, state.py);
+      spotLight.target.position.set(state.px + lookX * 6, 1.2, state.py + lookZ * 6);
+    }
+
+    function loop() {
+      update3D();
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener("mousemove", e => {
+      if (state.gameOver) return;
+      const rect = canvas.getBoundingClientRect();
+      const normX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      if (Math.abs(normX) > 0.12) {
+        state.angle += normX * 0.028;
+      }
+    });
+
+    window.addEventListener("keydown", e => {
+      state.keysPressed[e.code] = true;
+      if (e.code === "KeyE") exploreAction();
+      if (e.code === "KeyF") toggleFlashlight();
+      if (e.code === "KeyR") rechargeBattery();
+      if (e.code === "KeyH") toggleHide();
+      if (e.code === "KeyC") toggleCameraMode();
+    });
+
+    window.addEventListener("keyup", e => {
+      state.keysPressed[e.code] = false;
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    setupRoomEntities(0);
+    renderRoomsGrid();
+    updateHUD();
+    loop();
+  </script>
+</body>
+</html>
